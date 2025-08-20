@@ -21,12 +21,12 @@ Please cite the following foundational studies that inform the model design:
 
 ## Repository Content
 
-- **01_Data/**
+- **01_Data**
   - `Sector dataset.xlsx` — User & facility data: populations, centroids (lat/lon), spatial type (rural/urban), and initial HWRC capacities.
   - `instance_PostcodeSector_travel_dict.json.pbz2` — Pre-computed travel probabilities \(P_{ij}\) from postcode sector *i* to facility *j*.
   - `distance_dict.json.pbz2` — Pre-computed straight-line distances (geodesic) between each user–facility pair.
 
-- **02_Code/**
+- **02_Code**
   - `main_sector.py` — Entry point to run scenarios for Hampshire.
   - `model.py` — Pyomo MIQP model (access–fairness trade-off).
   - `greedy_heuristic.py` — Fast feasible starting solution.
@@ -36,10 +36,10 @@ Please cite the following foundational studies that inform the model design:
   - `figures_and_tables.py` — Reproduce key figures/tables end-to-end.
   - `Extension.py` — Extra utilities (e.g., `Assignment_excel`) and scenario summaries.
 
-- **03_Results/**
+- **03_Results**
   - Figures (e.g., `overall_access.pdf`, `distance_percentiles.pdf`) and tables in `.xlsx` detailing performance, fairness (PoF), and assignments per scenario (e.g., `Result_80%.xlsx`).
 
-- **04_Reports/**
+- **04_Reports**
   - `Policy Brief_initial draft_1.7.pdf` — Summary for policymakers.
   - `future-services-consultation-hwrc.pdf` — Official context document.
 
