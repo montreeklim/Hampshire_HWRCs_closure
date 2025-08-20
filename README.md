@@ -53,8 +53,3 @@ Please cite the following foundational studies that inform the model design:
 - **pandas**, **NumPy** — Data handling.
 - **Matplotlib**, **SciPy** — Plots & basic statistics (e.g., KDE).
 - **Geopy** — Geodesic distances.
-
-Install with:
-
-```bash
-pip install -r requirements.txt
