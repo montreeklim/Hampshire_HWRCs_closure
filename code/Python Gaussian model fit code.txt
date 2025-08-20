@@ -1,0 +1,38 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+from sklearn.metrics import r2_score
+
+
+#Data proportions, yof car journey into distance buckets, x
+xdata = [ 0, 1, 2, 5, 10, 25, 50, 100]
+ydata = [1, 0.932, 0.755, 0.415, 0.212, 0.062, 0.022, 0.007]
+
+#Recast xdata and ydata into numpy arrays
+xdata = np.asarray(xdata)
+ydata = np.asarray(ydata)
+plt.plot(xdata, ydata, 'o')
+
+# Define the Gaussian function
+def Gauss(x, A, B, C):
+    y = A*np.exp(-1*B*x**C)
+    return y
+
+parameters, covariance = curve_fit(Gauss, xdata, ydata)
+
+# Model fitting
+fit_A = parameters[0]
+fit_B = parameters[1]
+fit_C = parameters[2]
+print(fit_A)
+print(fit_B)
+print(fit_C)
+
+fit_y = Gauss(xdata, fit_A, fit_B, fit_C)
+plt.plot(xdata, ydata, 'o', label='data')
+plt.plot(xdata, fit_y, '-', label='fit')
+plt.legend()
+
+#Goodness of fit
+r_squared = r2_score(ydata, fit_y)
+r_squared
