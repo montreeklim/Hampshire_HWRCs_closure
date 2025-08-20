@@ -1,10 +1,10 @@
 # Optimising Household Waste Recycling Centre Closures in Hampshire
 
-This project applies a quadratic optimization model to the real-world challenge of selectively closing Household Waste Recycling Centres (HWRCs). Faced with significant budget pressures, Hampshire County Council proposed closing a number of its 24 facilities. This research provides a **data-driven framework** to guide such decisions, aiming to achieve cost savings while minimising negative impacts on public accessibility and ensuring fairness across the remaining network.
+This project applies a quadratic optimisation model to the real-world challenge of selectively closing Household Waste Recycling Centres (HWRCs). Faced with significant budget pressures, Hampshire County Council proposed closing a number of its 24 facilities. This research provides a **data-driven framework** to guide such decisions, aiming to achieve cost savings while minimising negative impacts on public accessibility and ensuring fairness across the remaining network.
 
 At the core of this project is a **Mixed-Integer Quadratic Programming (MIQP)** model that assigns users (postcode sectors) to facilities. The model jointly prioritises:
-- **Accessibility** – keeping travel burden low for residents
-- **Fairness** – balancing utilisation across open facilities
+- **Accessibility** – keeping travel burden low for residents  
+- **Fairness** – balancing utilisation across open facilities  
 
 For policy context, see the **Hampshire County Council Future Services Consultation** documents and the **Policy Brief** in this repository. This case study demonstrates how theoretical optimisation models can inform **public policy and infrastructure decisions**.
 
@@ -21,35 +21,62 @@ Please cite the following foundational studies that inform the model design:
 
 ## Repository Content
 
-- **01_Data**
-  - `Sector dataset.xlsx` — User & facility data: populations, centroids (lat/lon), spatial type (rural/urban), and initial HWRC capacities.
-  - `instance_PostcodeSector_travel_dict.json.pbz2` — Pre-computed travel probabilities \(P_{ij}\) from postcode sector *i* to facility *j*.
-  - `distance_dict.json.pbz2` — Pre-computed straight-line distances (geodesic) between each user–facility pair.
+### **01_Data/**
+Contains all data required to parameterise and run the Hampshire case study.  
+- `Sector dataset.xlsx` — Core dataset: postcode-sector populations, facility capacities, centroids (latitude/longitude), and rural/urban classification.  
+- `Sector dataset_Hants boundary.xlsx` & `Sector dataset_looser boundary.xlsx` — Variants of the dataset for boundary sensitivity tests.  
+- `Council data.xlsx` — Supplementary context data (policy, council-provided stats).  
+- `Willingness.xlsx` — Willingness-to-travel estimates disaggregated by urban/rural classification.  
+- `instance_PostcodeSector_travel_dict.json.pbz2` — Compressed dictionary of travel probabilities \(P_{ij}\).  
+- `distance_dict.json.pbz2` — Compressed dictionary of straight-line (geodesic) distances between sectors and facilities.  
+- `distance_dict.json` & `travel_dict.json` — Raw (uncompressed) versions of the above.  
 
-- **02_Code**
-  - `main_sector.py` — Entry point to run scenarios for Hampshire.
-  - `model.py` — Pyomo MIQP model (access–fairness trade-off).
-  - `greedy_heuristic.py` — Fast feasible starting solution.
-  - `utils.py` — I/O helpers, travel-probability utilities, and configuration.
-  - `Traveldict_Pij.py` — Script to (re)build the travel-probability dictionary.
-  - `plotting.py`, `results.py` — Plot & table generation from model outputs.
-  - `figures_and_tables.py` — Reproduce key figures/tables end-to-end.
-  - `Extension.py` — Extra utilities (e.g., `Assignment_excel`) and scenario summaries.
+---
 
-- **03_Results**
-  - Figures (e.g., `overall_access.pdf`, `distance_percentiles.pdf`) and tables in `.xlsx` detailing performance, fairness (PoF), and assignments per scenario (e.g., `Result_80%.xlsx`).
+### **02_Code/**
+Python scripts for modelling, heuristics, data processing, and results reproduction.  
+- `main_sector.py` — Main entry point: runs optimisation for selected closure scenarios.  
+- `model.py` — Pyomo model implementing the MIQP (accessibility–fairness trade-off).  
+- `greedy_heuristic.py` — Greedy heuristic for quick approximate solutions.  
+- `utils.py` — Utility functions (data loading, preprocessing, probability calculations).  
+- `Traveldict_Pij.py` — Rebuilds the travel probability dictionary from raw data.  
+- `plotting.py` — Functions for generating plots of accessibility, fairness, utilisation.  
+- `results.py` — Functions for exporting tabular outputs to Excel.  
+- `figures_and_tables.py` — One-stop script: runs optimisation/heuristics and reproduces all core figures and tables from the analysis.  
+- `Extension.py` — Extra utilities, e.g. `Assignment_excel` (exports sector–facility assignments).  
+- `ALL_FIGURES.py` — Wrapper script to generate *all* figures in one run.  
+- `C_j_S1.py` — Supplementary modelling script exploring alternative scenario setups.  
+- `Python Gaussian model fit code.txt` — Code for Gaussian fitting in utilisation distribution analysis.  
 
-- **04_Reports**
-  - `Policy Brief_initial draft_1.7.pdf` — Summary for policymakers.
-  - `future-services-consultation-hwrc.pdf` — Official context document.
+---
+
+### **03_Results/**
+Outputs generated by the model runs (Excel tables and figures).  
+- **Excel outputs**:  
+  - `Result_30%.xlsx`, `Result_40%.xlsx`, …, `Result_100%.xlsx` — Scenario results at different closure levels.  
+  - `overall_results.xlsx`, `fairness_results.xlsx`, `pof_results.xlsx`, `cutoff_results.xlsx` — Aggregated performance summaries.  
+  - `greedy_results_Sector.xlsx`, `greedy_results_cutoff.xlsx`, `greedy_results_nocutoff.xlsx` — Heuristic solution results.  
+- **Figures**:  
+  - Accessibility & distance: `overall_access.pdf`, `distance_percentiles.pdf`.  
+  - Fairness & utilisation: `utilization_distribution.pdf`, `utilization_distribution_rural.pdf`, `utilization_distribution_urban.pdf`.  
+  - Sensitivity: `cap_vs_access.pdf`, `cutoff_vs_nocutoff.pdf`.  
+  - Behavioural: `urban_vs_rural_willingness.png`.  
+
+---
+
+### **04_Reports/**
+Documentation and policy context for the case study.  
+- `Policy Brief_initial draft_1.7.pdf` — Draft policy summary of methods, results, and recommendations.  
+- `future-services-consultation-hwrc.pdf` — Hampshire County Council’s consultation document (policy background).  
+- `INFORMS_IJAA_Paper.pdf` — Related academic paper with detailed methods and case study evidence.  
 
 ---
 
 ## Requirements to Run Code
 
-- **Python** ≥ 3.10
-- **Pyomo** — Modelling language for optimisation.
-- **Gurobi** — MIQP solver (free academic licences available).
-- **pandas**, **NumPy** — Data handling.
-- **Matplotlib**, **SciPy** — Plots & basic statistics (e.g., KDE).
-- **Geopy** — Geodesic distances.
+- **Python** ≥ 3.10  
+- **Pyomo** — Modelling language for optimisation.  
+- **Gurobi** — MIQP solver (academic licence available).  
+- **pandas**, **NumPy** — Data handling.  
+- **Matplotlib**, **SciPy** — Plots & basic statistics (e.g., KDE).  
+- **Geopy** — Geodesic distance calculations.
