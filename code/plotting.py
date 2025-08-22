@@ -11,6 +11,12 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mtick
 from sklearn.linear_model import LinearRegression
 import scipy.stats as stats
+import branca.colormap as cm
+import json
+import folium
+import geopandas as gpd
+import pandas as pd
+from typing import List, Tuple
 
 
 def plot_cap_vs_access(results, users_and_facs_df, travel_dict, output_filename='cap_vs_access.pdf',
@@ -853,5 +859,187 @@ def save_cutoff_vs_nocutoff_plot(users_and_facs_df, travel_dict, users, facs, ou
     plot_cutoff_vs_nocutoff(cutoff_results_list, nocutoff_results_list, output_filename, output_abs_path)
 
 
+def plotMap(
+    df: pd.DataFrame,
+    value_column: str,
+    geojson_path: str = "./data/all_sectors.geojson", 
+    boundary_path: str = "./data/Counties_and_Unitary_Authorities_April_2019_Ultra_Generalised_Boundaries_EW_2022_1790725369940793023.geojson",
+    # Optional boundary file for Hampshire/Southampton/Portsmouth
+    output_file_name: str = "./own_results/heat_maps/map.html",
+    bins: List[float] = [0, 0.2, 0.4, 0.6, 0.8, 1],
+    open_facility_locations: List[Tuple[float, float]] = [],
+    rural_zipcodes: List[str] = None,
+    urban_zipcodes: List[str] = None,
+    geojson_key: str = "properties.sector"  # Adapted key for UK sector geojson
+):
+    """
+    Plot a choropleth map of UK Postcode Sectors with optional overlay of selected administrative boundaries.
+    Differences from the original:
+      1. Adapted to UK Postcode Sector geojson and EPSG:4326 projection.
+      2. Added optional administrative boundary overlay for Hampshire/Southampton/Portsmouth.
+      3. Added dynamic facility point rendering with color mapping based on a third attribute.
+    """
+
+    # Load sector-level UK geojson instead of German PLZ-5
+    with open(geojson_path) as f:
+        zip_codes_geojson = json.load(f)
+
+    # UK-centred map initialization (Hampshire region) instead of Germany
+    map_obj = folium.Map(location=[51.0, -1.3], zoom_start=8)
+
+    # Optional administrative boundary overlay
+    if boundary_path:
+        gdf = gpd.read_file(boundary_path)
+        # Ensure WGS84 coordinate system
+        if gdf.crs and gdf.crs.to_string() != "EPSG:4326":
+            gdf = gdf.to_crs(epsg=4326)
+
+        # Filter for specific administrative regions
+        target_names = {"Hampshire", "Southampton", "Portsmouth"}
+        gdf_filtered = gdf[gdf["ctyua19nm"].isin(target_names)]
+
+        # Temporary geojson for folium rendering
+        temp_boundary = "temp_boundary.geojson"
+        gdf_filtered.to_file(temp_boundary, driver="GeoJSON")
+
+        border = folium.GeoJson(
+            temp_boundary,
+            style_function=lambda _: {"color": "#000000", "weight": 1, "fillOpacity": 0}
+        )
+        border.add_to(map_obj)
+        map_obj.fit_bounds(border.get_bounds())
+
+
+    if not df.empty:
+        df_zip_codes = list(df['zipcode'])
+        df_zip_code_geojsons = [
+            geo for geo in zip_codes_geojson["features"]
+            if geo["properties"]["sector"] in df_zip_codes
+        ]
+        zip_codes_geojson["features"] = df_zip_code_geojsons
+
+        if rural_zipcodes is None and urban_zipcodes is None:
+            folium.Choropleth(
+                geo_data=zip_codes_geojson,
+                data=df,
+                columns=['zipcode', value_column],
+                key_on=geojson_key,
+                fill_color="BuPu",
+                fill_opacity=0.3,
+                line_opacity=0.1,
+                legend_name="Distance (miles)",
+                bins=bins
+            ).add_to(map_obj)
+
+        if rural_zipcodes:
+            rural_features = [
+                geo for geo in df_zip_code_geojsons if geo["properties"]["sector"] in rural_zipcodes
+            ]
+            rural_geo = {"type": "FeatureCollection", "features": rural_features}
+            df_rural = df[df['zipcode'].isin(rural_zipcodes)]
+            folium.Choropleth(
+                geo_data=rural_geo,
+                data=df_rural,
+                columns=['zipcode', value_column],
+                key_on=geojson_key,
+                fill_color="BuGn",
+                fill_opacity=0.5,
+                line_opacity=0.1,
+                legend_name="Rural Utilization (%)",
+                bins=bins
+            ).add_to(map_obj)
+
+        if urban_zipcodes:
+            urban_features = [
+                geo for geo in df_zip_code_geojsons if geo["properties"]["sector"] in urban_zipcodes
+            ]
+            urban_geo = {"type": "FeatureCollection", "features": urban_features}
+            df_urban = df[df['zipcode'].isin(urban_zipcodes)]
+            folium.Choropleth(
+                geo_data=urban_geo,
+                data=df_urban,
+                columns=['zipcode', value_column],
+                key_on=geojson_key,
+                fill_color="OrRd",
+                fill_opacity=0.5,
+                line_opacity=0.1,
+                legend_name="Urban Utilization (%)",
+                bins=bins
+            ).add_to(map_obj)
+
+    # Facility point rendering — supports discrete 3-color burden categories
+    # Facility point rendering — 3-color burden categories with visible labels
+    if open_facility_locations and len(open_facility_locations[0]) >= 3:
+        for fac in open_facility_locations:
+            lat, lon, burden = fac[0], fac[1], fac[2]
+            name = fac[3] if len(fac) >= 4 else ""  # Optional facility name
+    
+            # Assign color based on burden thresholds
+            if burden <= 3:       # ≤ 3% → green
+                color = "green"
+            elif burden <= 10:    # > 3% and ≤ 10% → orange
+                color = "orange"
+            else:                 # > 10% → red
+                color = "red"
+    
+            # Plot colored circle marker
+            folium.CircleMarker(
+                location=(lat, lon),
+                radius=13,
+                color=color,
+                fill=True,
+                fill_color=color,
+                fill_opacity=0.9,
+                popup=f"Burden: {burden:.2f}%"
+            ).add_to(map_obj)
+    
+            # Add always-visible text label next to the marker
+            if name:
+                folium.map.Marker(
+                    location=(lat, lon),
+                    icon=folium.DivIcon(
+                        html=f'<div style="font-size: 17px; color: black; white-space: nowrap; transform: translate(15px, -10px);">{name}</div>'
+                    )
+                ).add_to(map_obj)
+    
+        # Legend for the three burden categories
+        legend_html = """
+        <div style="
+            position: fixed; 
+            bottom: 30px; right: 30px; 
+            z-index:9999; 
+            background-color:white;
+            padding: 10px; 
+            border:2px solid grey;
+            font-size:14px;
+        ">
+        <b>Facility Burden Change Rate</b><br>
+        <div style="display:flex;align-items:center;">
+            <div style="width:20px;height:20px;background:green;border:1px solid black;"></div>
+            <span style="margin-left:5px;">0% – 3%</span>
+        </div>
+        <div style="display:flex;align-items:center;">
+            <div style="width:20px;height:20px;background:orange;border:1px solid black;"></div>
+            <span style="margin-left:5px;">3% – 10%</span>
+        </div>
+        <div style="display:flex;align-items:center;">
+            <div style="width:20px;height:20px;background:red;border:1px solid black;"></div>
+            <span style="margin-left:5px;">> 10%</span>
+        </div>
+        </div>
+        """
+        map_obj.get_root().html.add_child(folium.Element(legend_html))     
+
+    # Add layer control and save
+    folium.LayerControl().add_to(map_obj)
+
+    os.makedirs(os.path.dirname(output_file_name), exist_ok=True)
+    map_obj.save(output_file_name)
+
+    try:
+        if 'temp_boundary' in locals() and os.path.exists(temp_boundary):
+            os.remove(temp_boundary)
+    except OSError:
+        pass
 
 

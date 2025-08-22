@@ -15,17 +15,11 @@ import _pickle as cPickle
 # functions for computing travel probabilities
 
 def f_urban(d):
-    if d < 5:
-        return exp(-0.315 * d ** 1.012)
-    else:
-        return 2359.254 * exp(-7.592 * d ** 0.116)
+    return 1.005 * exp(-0.350 * d ** 0.823)
 
 
 def f_rural(d):
-    if d < 5:
-        return exp(-0.274 * d ** 0.849)
-    else:
-        return 6.434 * exp(-1.700 * d ** 0.299)
+    return 1.003 * exp(-0.296 * d ** 0.695)
 
 
 def create_travel_dict(users_and_facs_df, users, facs):
@@ -67,21 +61,68 @@ def save_travel_dict(travel_dict, travel_dict_filename, abs_path=None):
         cPickle.dump(travel_dict, f)
 
 
+def create_distance_dict(users_and_facs_df, users, facs):
+    """
+    Create a dictionary of straight-line distances (in miles) between users and facilities.
+
+    :param users_and_facs_df: DataFrame containing user & facility spatial info
+    :param users: list of user IDs
+    :param facs: list of facility IDs
+    :return: distance_dict[i][j] = distance in miles between user i and facility j
+    """
+    distance_dict = {i: {} for i in users}
+    
+    for i in users:
+        print('user', i)
+        lat_1 = users_and_facs_df.at[i, 'centroid_lat']
+        lon_1 = users_and_facs_df.at[i, 'centroid_lon']
+        
+        for j in facs:
+            lat_2 = users_and_facs_df.at[j, 'rc_centroid_lat']
+            lon_2 = users_and_facs_df.at[j, 'rc_centroid_lon']
+            dist_mi = distance.distance((lat_1, lon_1), (lat_2, lon_2)).miles
+            distance_dict[i][j] = dist_mi
+
+
+    with open('distance_dict.json', 'w') as outfile:
+        json.dump(distance_dict, outfile)
+
+    return distance_dict
+
+
+def save_distance_dict(distance_dict, distance_dict_filename, abs_path=None):
+    if not abs_path:
+        abs_path = os.getcwd() + "\\own_results"
+    if not os.path.exists(abs_path):
+        os.makedirs(abs_path)
+    with bz2.BZ2File(abs_path + "\\" + distance_dict_filename, "w") as f:
+        cPickle.dump(distance_dict, f)
+
+
 def load_users_and_facs(users_and_facs_filename="users_and_facilities.xlsx", abs_path=None):
     if not abs_path:
-        abs_path = os.getcwd() + "\\data"
+        abs_path = os.getcwd() + "\\data" + "\\instances"
     users_and_facs_df = pd.read_excel(abs_path + "\\" + users_and_facs_filename)
     return users_and_facs_df
 
 
 def load_travel_dict(travel_dict_filename="travel_dict.json.pbz2", abs_path=None):
     if not abs_path:
-        abs_path = os.getcwd() + "\\data"
+        abs_path = os.getcwd() + "\\data" + "\\dictionaries"
     data = bz2.BZ2File(abs_path + "\\" + travel_dict_filename, 'rb')
     travel_dict = cPickle.load(data)
     travel_dict = {int(i): {int(j): travel_dict[i][j] for j in travel_dict[i]} for i in travel_dict}
     return travel_dict
 
+
+def load_distance_dict(distance_dict_filename="distance_dict.json.pbz2", abs_path=None):
+    if not abs_path:
+        abs_path = os.getcwd() + "\\data" + "\\dictionaries"
+    data = bz2.BZ2File(abs_path + "\\" + distance_dict_filename, 'rb')
+    distance_dict = cPickle.load(data)
+    distance_dict = {int(i): {int(j): distance_dict[i][j] for j in distance_dict[i]} for i in distance_dict}
+    return distance_dict
+    
 
 def load_input_data(users_and_facs_filename="users_and_facilities.xlsx", travel_dict_filename="travel_dict.json.pbz2",
                     abs_path=None):
@@ -132,7 +173,7 @@ def geodesic_distance(users_and_facs_df, i, j):
     return distance.distance(
         (users_and_facs_df.at[i, 'centroid_lat'], users_and_facs_df.at[i, 'centroid_lon']),
         (users_and_facs_df.at[j, 'rc_centroid_lat'],
-         users_and_facs_df.at[j, 'rc_centroid_lon'])).km
+         users_and_facs_df.at[j, 'rc_centroid_lon'])).miles
 
 
 def get_lower_bound(users_and_facs_df, travel_dict, users, facs, budget_factor, cap_factor=1.5):
@@ -224,9 +265,7 @@ def get_overall_access(results, users_and_facs_df, travel_dict, user_region='all
     """
     assignment = results['solution_details']['assignment']
     user_region_list, _ = get_region_list(user_region, facility_region)
-    
     access = get_access(results, users_and_facs_df, travel_dict, user_region, facility_region)
-    #assignment = greedy_results_dict[key]['solution_details']['assignment']
     overall_access = sum(access.values()) / sum(users_and_facs_df.at[int(i), 'population']
                                                 for i in assignment.keys() if
                                                 users_and_facs_df.at[i, 'regional spatial type'] in user_region_list)
@@ -266,11 +305,11 @@ def get_weighted_utilization_figures(results, users_and_facs_df, travel_dict, fa
     for the utilization of open facilites
     """
     utilization = get_utilization(results, users_and_facs_df, travel_dict, facility_region=facility_region)
-    #################################################################33
+    
     if not utilization:
         print("[WARNING] Utilization is empty — skipping.")
         return None, None, None
-    ###################################################################
+    
     weighted_utilization_mean = sum(users_and_facs_df.at[j, 'capacity'] * utilization[j] for j in utilization) / \
                                 sum(users_and_facs_df.at[j, 'capacity'] for j in utilization)
     weighted_utilization_std = (sum(users_and_facs_df.at[j, 'capacity'] *
@@ -278,6 +317,7 @@ def get_weighted_utilization_figures(results, users_and_facs_df, travel_dict, fa
                                 sum(users_and_facs_df.at[j, 'capacity'] for j in utilization)) ** 0.5
     weighted_utilization_cv = weighted_utilization_std / weighted_utilization_mean
     return weighted_utilization_mean, weighted_utilization_std, weighted_utilization_cv
+
 
 
 def get_dof(results, users_and_facs_df, travel_dict):

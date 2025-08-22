@@ -1,7 +1,7 @@
 """
 module for creating the exact figures and tables included in the paper
 """
-
+import os
 from plotting import *
 from results import *
 
@@ -186,12 +186,15 @@ def create_table1(output_filename='overall_results.xlsx', output_abs_path=None, 
     :param input_data_abs_path: string containing the absolute path of the directory containing the input files;
         if None, the input files will be searched for in the same directory as this script
     """
-    users_and_facs_df, travel_dict = load_input_data("Sector dataset.xlsx", "instance_PostcodeSector_travel_dict.json.pbz2",
+    if output_abs_path is None:
+        output_abs_path = os.path.join(os.getcwd(), "own_results", "tables")
+        os.makedirs(output_abs_path, exist_ok=True)
+    users_and_facs_df, travel_dict = load_input_data("Sector dataset - Instance10.xlsx", "instance_PostcodeSector_travel_dict.json.pbz2",
                                                      input_data_abs_path)
     users = [int(i) for i in users_and_facs_df.index]
     facs = [i for i in users_and_facs_df.index if users_and_facs_df.at[i, 'capacity'] > 0]
     percentiles = [10, 50, 90]
-    budget_factor_list = [0.1 * b for b in range(3, 11)]
+    budget_factor_list = [0.5, 0.54, 0.77, 0.8, 0.88, 0.9, 1]
     save_overall_results(users_and_facs_df, travel_dict, users, facs, output_filename, output_abs_path,
                          percentiles, budget_factor_list)
 
@@ -222,11 +225,11 @@ def create_table3(output_filename='fairness_results.xlsx', output_abs_path=None,
     :param input_data_abs_path: string containing the absolute path of the directory containing the input files;
         if None, the input files will be searched for in the same directory as this script
     """
-    users_and_facs_df, travel_dict = load_input_data("Sector dataset.xlsx", "instance_PostcodeSector_travel_dict.json.pbz2",
+    users_and_facs_df, travel_dict = load_input_data("Sector dataset - Instance7.xlsx", "instance_PostcodeSector_travel_dict.json.pbz2",
                                                      input_data_abs_path)
     users = [int(i) for i in users_and_facs_df.index]
     facs = [i for i in users_and_facs_df.index if users_and_facs_df.at[i, 'capacity'] > 0]
-    budget_factor_list = [0.1 * b for b in range(3, 11)]
+    budget_factor_list = [0.5, 0.54, 0.77, 0.8, 0.88, 0.9, 1]
     save_fairness_results(users_and_facs_df, travel_dict, users, facs, output_filename, output_abs_path,
                           budget_factor_list)
 

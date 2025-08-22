@@ -114,9 +114,9 @@ def write_overall_results(results_list, users_and_facs_df, travel_dict, output_f
 
     # write the excel file
     data = {'Budget': budget_string_list, 'Region': regions, 'Overall access [%]': access,
-            'Travel distance [km] - p' + str(percentiles[0]): distances_1,
-            'Travel distance [km] - p' + str(percentiles[1]): distances_2,
-            'Travel distance [km] - p' + str(percentiles[2]): distances_3,
+            'Travel distance [miles] - p' + str(percentiles[0]): distances_1,
+            'Travel distance [miles] - p' + str(percentiles[1]): distances_2,
+            'Travel distance [miles] - p' + str(percentiles[2]): distances_3,
             'Utilization [%] - p' + str(percentiles[0]): utilization_1,
             'Utilization [%] - p' + str(percentiles[1]): utilization_2,
             'Utilization [%] - p' + str(percentiles[2]): utilization_3}
@@ -133,7 +133,7 @@ def write_overall_results(results_list, users_and_facs_df, travel_dict, output_f
 
 def save_overall_results(users_and_facs_df, travel_dict, users, facs, output_filename='overall_results.xlsx',
                          output_abs_path=None, percentiles=None, budget_factor_list=None, strict_assign_to_one=False,
-                         cap_factor=1.5, cutoff=0.2, max_access=False, main_threads=1, main_tolerance=5e-3,
+                         cap_factor=1.0, cutoff=0.0, max_access=False, main_threads=1, main_tolerance=5e-3,
                          main_time_limit=20000, main_print_sol=False, main_log_file=None, main_preqlinearize=-1,
                          post_threads=1, post_tolerance=0.0, post_print_sol=False, post_log_file=None,
                          post_preqlinearize=-1):
@@ -247,8 +247,8 @@ def write_fairness_results(results_list, users_and_facs_df, travel_dict, output_
 
 
 def save_fairness_results(users_and_facs_df, travel_dict, users, facs, output_filename='fairness_results.xlsx',
-                          output_abs_path=None,  budget_factor_list=None, strict_assign_to_one=False, cap_factor=1.5,
-                          cutoff=0.2, max_access=False, main_threads=1, main_tolerance=5e-3, main_time_limit=20000,
+                          output_abs_path=None,  budget_factor_list=None, strict_assign_to_one=False, cap_factor=1,
+                          cutoff=0, max_access=False, main_threads=1, main_tolerance=5e-3, main_time_limit=20000,
                           main_print_sol=False, main_log_file=None, main_preqlinearize=-1, post_threads=1,
                           post_tolerance=0.0, post_print_sol=False, post_log_file=None, post_preqlinearize=-1):
     """
@@ -937,3 +937,125 @@ def save_strict_vs_loose_results(users_and_facs_df, travel_dict, users, facs,
     # write the results
     write_strict_vs_loose_results(strict_results_list, loose_results_list, users_and_facs_df, travel_dict,
                                   output_filename, output_abs_path)
+
+
+def Assignment_excel(users_and_facs_df, travel_dict, users, facs, distance_dict,
+                        output_filename="AssignmentResults.xlsx", budget_factor=1.0, strict_assign_to_one=False,
+                        cap_factor=1.0, cutoff=0, max_access=False, main_threads=1, main_tolerance=5e-3,
+                        main_time_limit=20000, main_print_sol=False, main_log_file=None, main_preqlinearize=-1,
+                        post_threads=1, post_tolerance=0.0, post_print_sol=False, post_log_file=None,
+                        post_preqlinearize=-1):
+    """
+    Create an Excel workbook with (i) user→facility assignments, (ii) distance percentiles for assigned pairs,
+    and (iii) facility utilization summaries, for a single model run.
+
+    :param users_and_facs_df: dataframe of user/facility input data; index must be zipcode; must include:
+        - 'regional spatial type' for both users and facilities
+        - 'population' for users
+        - 'capacity' for facilities
+    :param travel_dict: nested dict P_ij of travel probabilities, e.g. travel_dict[i][j] in [0,1]
+    :param users: list of user IDs (zipcodes)
+    :param facs: list of facility IDs (subset of zipcodes with capacity > 0)
+    :param distance_dict: nested dict of distances; not used directly (we compute geodesic on-the-fly),
+        but kept as input for compatibility / potential swap-in
+    :param output_filename: name of the Excel file to write under ./own_results/
+    :param budget_factor: ratio of facilities allowed to open in the model (passed to solver)
+    :param strict_assign_to_one: if True, each user must be assigned to exactly one facility in main model
+    :param cap_factor: global multiplicative factor applied to all capacities
+    :param cutoff: remove i→j pairs with probability < cutoff before optimization
+    :param max_access: if True, change objective to maximizing access (solver option)
+    :param main_threads: number of threads in the main optimization step
+    :param main_tolerance: MIP optimality tolerance (main step)
+    :param main_time_limit: time limit (seconds) for the main optimization
+    :param main_print_sol: if True, print solution for main step
+    :param main_log_file: filename for Gurobi log (main step); if None, no log file
+    :param main_preqlinearize: value for Gurobi PreQLinearize (main step)
+    :param post_threads: number of threads in post-processing step
+    :param post_tolerance: MIP optimality tolerance (post step)
+    :param post_print_sol: if True, print solution for post step
+    :param post_log_file: filename for Gurobi log (post step); if None, no log file
+    :param post_preqlinearize: value for Gurobi PreQLinearize (post step)
+    :return: None. Writes an Excel file with three sheets:
+        - "Assignments": user, facility, distance (miles), user_type, facility_type
+        - "Percentile Summary": decile distances (10th–100th)
+        - "Utilization Summary": per-facility utilization (= Σ_i pop_i * P_ij / cap_j)
+    """
+
+    
+    # Step 1: Solve model
+    is_feasible, results = solve_model_naively(users_and_facs_df, travel_dict, users, facs, budget_factor, strict_assign_to_one,
+                                                cap_factor, cutoff, max_access, main_threads, main_tolerance,
+                                                main_time_limit, main_print_sol, main_log_file, main_preqlinearize,
+                                                post_threads, post_tolerance, post_print_sol, post_log_file,
+                                                post_preqlinearize)
+
+    if not is_feasible:
+        print("Model infeasible. No output generated.")
+        return
+
+    # Step 2: Build assignment dataframe
+    assignment_records = []
+    for i, j in results["solution_details"]["assignment"].items():
+        if j is None:
+            print("Exist user who is not assigned to any facility")
+            continue
+        user_type = users_and_facs_df.loc[i, 'regional spatial type']
+        fac_type = users_and_facs_df.loc[j, 'regional spatial type']
+        #distance = distance_dict[i][j]
+        distance = geodesic_distance(users_and_facs_df, i, j)
+        assignment_records.append({
+            'user': i,
+            'facility': j,
+            'distance': distance,
+            'user_type': user_type,
+            'facility_type': fac_type
+        })
+
+    assignment_df = pd.DataFrame(assignment_records)
+
+    # Step 3: Compute percentiles for user-to-assigned-facility distances
+    percentiles = list(range(10, 101, 10))
+    distances = assignment_df['distance']
+    if len(distances) == 0:
+        print("No valid assignments to compute percentiles.")
+        return
+
+    values = [np.percentile(distances, p) for p in percentiles]
+
+    summary_df = pd.DataFrame({
+        "Percentile": [f"{p}th" for p in percentiles],
+        "User → Assigned Facility Distance (miles)": values
+    })
+
+    results["percentile_analysis"] = dict(zip([f"{p}th" for p in percentiles], values))
+
+
+    # Step 4: Compute utilization for each assigned facility
+    utilization_records = []
+    for j in assignment_df['facility'].unique():
+        assigned_users = assignment_df[assignment_df['facility'] == j]['user']
+        numerator = sum(
+            users_and_facs_df.loc[i, 'population'] * travel_dict[i][j]
+            for i in assigned_users
+        )
+        denominator = users_and_facs_df.loc[j, 'capacity']
+        utilization = numerator / denominator if denominator > 0 else None
+        utilization_records.append({
+            'facility': j,
+            'utilization': utilization,
+            'assigned_user_count': len(assigned_users),
+            'capacity': denominator
+        })
+    utilization_df = pd.DataFrame(utilization_records)
+
+    # Step 5: Save Excel file
+    output_dir = os.path.join(os.getcwd(), "own_results", "assignments")
+    os.makedirs(output_dir, exist_ok=True)
+    full_output_path = os.path.join(output_dir, output_filename)
+
+    with pd.ExcelWriter(full_output_path) as writer:
+        assignment_df.to_excel(writer, sheet_name="Assignments", index=False)
+        summary_df.to_excel(writer, sheet_name="Percentile Summary", index=False)
+        utilization_df.to_excel(writer, sheet_name="Utilization Summary", index=False)
+
+    print("Success. Results saved to:", full_output_path)
