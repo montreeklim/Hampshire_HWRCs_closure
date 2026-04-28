@@ -19,7 +19,8 @@ import numpy as np
 import geopandas as gpd
 import folium
 import matplotlib.pyplot as plt
-import matplotlib as mpl
+from matplotlib import colorbar as mpl_colorbar
+from matplotlib import colors as mpl_colors
 from adjustText import adjust_text
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
@@ -58,7 +59,7 @@ os.makedirs(output_dir, exist_ok=True)
 # ── Constants ─────────────────────────────────────────────────────────────────
 DISTANCE_UNIT   = "miles"
 MAP_CENTER      = [51.0, -1.3]
-DISTANCE_VMAX   = 15.0          # colour scale ceiling; auto-adjusted below
+DISTANCE_VMAX   = 15.0          # values above 15 miles map to the same top colour
 DISTANCE_BINS   = [0, 5, 10, 15, 20, 25, 30, 35]
 LOCAL_BOUNDARY_NAMES = {"Hampshire", "Southampton", "Portsmouth"}
 LOCAL_BOUNDARY_COL   = "ctyua19nm"
@@ -83,11 +84,7 @@ merged = assignment_df.merge(
     df[["zipcode", "Postcode Sectors"]].rename(columns={"zipcode": "user"}),
     on="user", how="left"
 )
-plot_df = (
-    merged.groupby("Postcode Sectors", as_index=False)["distance"]
-    .mean()
-    .rename(columns={"distance": "value"})
-)
+plot_df = merged.groupby("Postcode Sectors", as_index=False).agg(value=("distance", "mean"))
 
 # Filter out sectors with no valid distance data (NaN values) and 
 # sectors with unusually large geometries that appear to be data artifacts
@@ -181,15 +178,11 @@ def make_static_map(plot_df, fac_df, closed_df):
         except Exception:
             pass
 
-    # Colour scales
-    data_max = plot_df["value"].max()
-    _nice_max = float(np.ceil(max(data_max, 1) / 5) * 5)
-    vmax = min(DISTANCE_VMAX, _nice_max)
-
+    # Colour scales are fixed so the same value maps to the same colour across budgets.
     dist_cmap = plt.get_cmap("YlGnBu")
-    dist_norm = mpl.colors.Normalize(vmin=0.0, vmax=vmax)
+    dist_norm = mpl_colors.Normalize(vmin=0.0, vmax=DISTANCE_VMAX, clip=True)
     util_cmap = plt.get_cmap("OrRd")
-    util_norm = mpl.colors.Normalize(vmin=0.0, vmax=100.0)
+    util_norm = mpl_colors.Normalize(vmin=0.0, vmax=100.0, clip=True)
 
     fig, ax = plt.subplots(1, 1, figsize=(12, 12), constrained_layout=True)
     ax.set_facecolor("#b0b0b0")
@@ -197,14 +190,14 @@ def make_static_map(plot_df, fac_df, closed_df):
     # Distance heatmap layer
     if not gdf_poly.empty:
         gdf_poly.plot(ax=ax, column="value", cmap=dist_cmap, norm=dist_norm,
-                      linewidth=0.2, edgecolor="k", alpha=0.7)
+                      linewidth=0.0, edgecolor="none", alpha=1.0)
 
     # Facility point layers
     if closed_gdf is not None and len(closed_gdf) > 0:
         closed_gdf.plot(ax=ax, color="#808080", markersize=180,
-                        edgecolor="white", linewidth=2.0, alpha=0.7)
+                        edgecolor="white", linewidth=2.0, alpha=1.0)
     gdf_pts.plot(ax=ax, column="utilization", cmap=util_cmap, norm=util_norm,
-                  markersize=180, edgecolor="white", linewidth=2.0, alpha=0.95)
+                  markersize=180, edgecolor="white", linewidth=2.0, alpha=1.0)
 
     # Labels
     texts = []
@@ -223,12 +216,12 @@ def make_static_map(plot_df, fac_df, closed_df):
     ax.set_axis_off()
 
     # Colourbars
-    cbar_ax1 = fig.add_axes([0.12, 0.93, 0.35, 0.02])
-    cbar_ax2 = fig.add_axes([0.53, 0.93, 0.35, 0.02])
-    cb1 = mpl.colorbar.ColorbarBase(cbar_ax1, cmap=dist_cmap, norm=dist_norm, orientation="horizontal")
+    cbar_ax1 = fig.add_axes((0.12, 0.93, 0.35, 0.02))
+    cbar_ax2 = fig.add_axes((0.53, 0.93, 0.35, 0.02))
+    cb1 = mpl_colorbar.ColorbarBase(cbar_ax1, cmap=dist_cmap, norm=dist_norm, orientation="horizontal")
     cb1.set_label(f"User to Facility Distance ({DISTANCE_UNIT})")
     cbar_ax1.xaxis.set_label_position("top")
-    cb2 = mpl.colorbar.ColorbarBase(cbar_ax2, cmap=util_cmap, norm=util_norm, orientation="horizontal")
+    cb2 = mpl_colorbar.ColorbarBase(cbar_ax2, cmap=util_cmap, norm=util_norm, orientation="horizontal")
     cb2.set_label("Facility Utilization (%)")
     cbar_ax2.xaxis.set_label_position("top")
 
@@ -238,7 +231,7 @@ def make_static_map(plot_df, fac_df, closed_df):
     print(f"Static map saved: {pdf_path}")
     print(f"  Open facilities: {len(fac_df)}  |  Closed: {len(closed_df)}")
     print(f"  Mean distance: {plot_df['value'].mean():.2f} {DISTANCE_UNIT}")
-    print(f"  Distance colour scale: 0 – {vmax:.0f} {DISTANCE_UNIT}")
+    print(f"  Distance colour scale: 0 – {DISTANCE_VMAX:.0f} {DISTANCE_UNIT}")
 
 
 make_static_map(plot_df, fac_df, closed_df)

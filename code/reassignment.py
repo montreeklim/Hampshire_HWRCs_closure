@@ -21,6 +21,66 @@ def median_distance_for(distance_dict, user_id, facility_id):
         return np.nan
 
 
+def analyze_closed_facility_reassignments(baseline_df, compare_df, facility_name_map, population_lookup, distance_dict):
+    """
+    Analyze how users from closed facilities were reassigned in the comparison budget.
+    Returns a DataFrame showing for each closed facility the proportion of users reassigned to each new facility,
+    including median distance for each reassignment flow.
+    """
+    baseline_facs = set(baseline_df['facility'].unique())
+    compare_facs = set(compare_df['facility'].unique())
+    closed_facs = baseline_facs - compare_facs
+
+    if not closed_facs:
+        return pd.DataFrame()  # No closed facilities
+
+    results = []
+    for closed_fac_id in sorted(closed_facs):
+        # Find users assigned to closed facility in baseline
+        users_at_closed = baseline_df[baseline_df['facility'] == closed_fac_id]['user'].unique()
+        total_users = len(users_at_closed)
+
+        if total_users == 0:
+            continue
+
+        # Find where they were reassigned in compare budget
+        reassigned = compare_df[compare_df['user'].isin(users_at_closed)].copy()
+        reassigned['Population'] = reassigned['user'].map(population_lookup)
+
+        closed_fac_name = facility_name_map.get(closed_fac_id, str(closed_fac_id))
+
+        # Group by new facility and calculate proportions + distances
+        for new_fac_id in reassigned['facility'].unique():
+            users_to_new = reassigned[reassigned['facility'] == new_fac_id].copy()
+            users_count = len(users_to_new)
+            pop_sum = float(users_to_new['Population'].sum())
+            proportion = users_count / total_users
+
+            # Calculate median distance for this reassignment flow
+            distances = [
+                median_distance_for(distance_dict, user_id, new_fac_id)
+                for user_id in users_to_new['user'].unique()
+            ]
+            distances = [d for d in distances if not np.isnan(d)]
+            median_dist = float(np.median(distances)) if distances else np.nan
+
+            new_fac_name = facility_name_map.get(new_fac_id, str(new_fac_id))
+
+            results.append({
+                'Closed Facility': closed_fac_name,
+                'Closed Facility ID': closed_fac_id,
+                'New Facility': new_fac_name,
+                'New Facility ID': new_fac_id,
+                'Users Reassigned': users_count,
+                'Population Reassigned': pop_sum,
+                'Proportion': proportion,
+                'Percentage': proportion * 100.0,
+                'Median Distance (miles)': median_dist,
+            })
+
+    return pd.DataFrame(results) if results else pd.DataFrame()
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Compare the baseline budget_26_of_26 assignment against budgets 25 down to 9."
@@ -117,11 +177,19 @@ def main():
         changed_users = changed_df.shape[0]
         changed_population = float(changed_df["Population"].sum()) if not changed_df.empty else 0.0
 
+        # Analyze closed facilities reassignments
+        closed_fac_reassignment_df = analyze_closed_facility_reassignments(
+            baseline_df, compare_df, facility_name_map, population_lookup, distance_dict
+        )
+
         details_path = output_dir / f"reassignment_details_budget_{baseline_budget}_vs_{compare_budget}.xlsx"
         summary_path = output_dir / f"reassignment_summary_budget_{baseline_budget}_vs_{compare_budget}.xlsx"
+        closed_fac_path = output_dir / f"closed_facility_reassignment_budget_{baseline_budget}_vs_{compare_budget}.xlsx"
 
         changed_df.to_excel(details_path, index=False)
         summary_df.to_excel(summary_path, index=False)
+        if not closed_fac_reassignment_df.empty:
+            closed_fac_reassignment_df.to_excel(closed_fac_path, index=False)
 
         all_results.append({
             "baseline_budget": baseline_budget,
@@ -131,6 +199,7 @@ def main():
             "changed_population": changed_population,
             "details_path": str(details_path),
             "summary_path": str(summary_path),
+            "closed_facility_path": str(closed_fac_path) if not closed_fac_reassignment_df.empty else "",
         })
 
         print(f"Compared budget {baseline_budget} against budget {compare_budget}.")
@@ -138,6 +207,8 @@ def main():
         print(f"Changed population: {changed_population:.0f}")
         print(f"Saved details to: {details_path}")
         print(f"Saved summary to: {summary_path}")
+        if not closed_fac_reassignment_df.empty:
+            print(f"Saved closed facility reassignments to: {closed_fac_path}")
 
     if all_results:
         pd.DataFrame(all_results).to_csv(output_dir / f"comparison_index_budget_{baseline_budget}.csv", index=False)
