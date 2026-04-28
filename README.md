@@ -3,20 +3,25 @@
 ## About This Project
 This project provides a data-driven evaluation of Hampshire County Council's proposals to close several Household Waste Recycling Centres (HWRCs) to meet medium-term budget targets. Using a quadratic optimization model, the study compares the Council's proposed closure plans against alternative configurations designed to balance resident accessibility with facility capacity. The findings demonstrate that making minor adjustments to the closure lists can prevent the remaining facilities from becoming severely overcrowded, while keeping travel distances manageable for the vast majority of residents. 
 
-## 1. Quick Start: Running the Code
+## 1. Quick Start: Running the Code (Skip if only need to view the results)
 
 To run the model and generate the outputs, follow these steps:
 
-1. **Install Python:** Ensure you have Python 3.10 or newer installed.
-2. **Install Required Packages:** Open your terminal or command prompt and run:
+1. **Clone the Repository:** Open your terminal or command prompt and clone the project to your local machine, then navigate into the folder:
+   ```bash
+   git clone [https://github.com/35436506/Hampshire_HWRC_closure.git](https://github.com/35436506/Hampshire_HWRC_closure.git)
+   cd Hampshire_HWRC_closure
+   ```
+2. **Install Python:** Ensure you have Python 3.10 or newer installed.
+3. **Install Required Packages:** Run the following command to install the necessary dependencies:
    ```bash
    pip install pandas numpy geopy matplotlib scipy gurobipy folium plotly geopandas openpyxl adjustText
    ```
-3. **Run the Model:** Execute the main assignment script from the repository's root folder:
+4. **Run the Model:** Execute the main assignment script from the repository's root folder:
    ```bash
    python code/main_assignment.py
    ```
-4. **Generate the Visualisations:** Run these scripts to create the graphs and tables:
+5. **Generate the Visualisations:** Run these scripts to create the graphs and tables:
    ```bash
    python code/heatmap_plot_Hampshire.py
    python code/plot_closures_graph.py
