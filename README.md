@@ -40,12 +40,17 @@ These maps show the geographic impact of closures. By viewing them in sequence (
 
 ### B. Accessibility vs. Closures
 **Location:** `results/accessibility_vs_closures.png`  
+
 This plot illustrates the decline in overall public accessibility as more HWRCs are closed. It splits the data between the dense urban areas (Group B) and the more dispersed rural areas (Group A) to highlight the differing regional impacts as the network shrinks.
+
+<img src="results/accessibility_vs_closures.png" width="800" alt="Accessibility vs. Closures">
 
 ### C. Travel-Distance Percentiles
 **Location:** `results/distance_percentiles_vs_closures.png`  
+
 This graph tracks the 10th, 50th (median), and 90th percentile travel distances across the entire closure sequence. It allows you to easily see the impact on maximum travel times for residents living on the edges of the county, rather than just looking at the average. 
 
+<img src="results/distance_percentiles_vs_closures.png" width="800" alt="Travel-Distance Percentiles">
 ### D. Reassignment and Preference Data
 * **Reassignment Tables (`results/reassignment_outputs/`):** Excel spreadsheets showing exactly how residents are redirected when specific facilities close.
 * **Preference Model (`results/urban_vs_rural_willingness.png`):** A plot comparing the statistical travel-willingness curves for urban versus rural areas.
