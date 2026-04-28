@@ -9,7 +9,7 @@ To run the model and generate the outputs, follow these steps:
 
 1. **Clone the Repository:** Open your terminal or command prompt and clone the project to your local machine, then navigate into the folder:
    ```bash
-   git clone [https://github.com/35436506/Hampshire_HWRC_closure.git](https://github.com/35436506/Hampshire_HWRC_closure.git)
+   git clone https://github.com/35436506/Hampshire_HWRC_closure.git
    cd Hampshire_HWRC_closure
    ```
 2. **Install Python:** Ensure you have Python 3.10 or newer installed.
