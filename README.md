@@ -1,73 +1,46 @@
 # Optimising Household Waste Recycling Centre Closures in Hampshire
 
-This project studies what happens to travel distance and accessibility when Household Waste Recycling Centres (HWRCs) are closed in Hampshire. The model compares different closure budgets and shows how people are reassigned to the remaining facilities.
+## About This Project
+This project provides a data-driven evaluation of Hampshire County Council's proposals to close several Household Waste Recycling Centres (HWRCs) to meet medium-term budget targets. Using a quadratic optimization model, the study compares the Council's proposed closure plans against alternative configurations designed to balance resident accessibility with facility capacity. The findings demonstrate that making minor adjustments to the closure lists can prevent the remaining facilities from becoming severely overcrowded, while keeping travel distances manageable for the vast majority of residents. 
 
-If you only want the results, start with the files in `results/`. The most important outputs are the heatmaps, the accessibility graph, and the distance-percentile graph.
+## 1. Quick Start: Running the Code
 
-## Quick Start
+To run the model and generate the outputs, follow these steps:
 
-1. Install Python 3.10 or newer.
-2. Install the required packages:
+1. **Install Python:** Ensure you have Python 3.10 or newer installed.
+2. **Install Required Packages:** Open your terminal or command prompt and run:
+   ```bash
+   pip install pandas numpy geopy matplotlib scipy gurobipy folium plotly geopandas openpyxl adjustText
+   ```
+3. **Run the Model:** Execute the main assignment script from the repository's root folder:
+   ```bash
+   python code/main_assignment.py
+   ```
+4. **Generate the Visualisations:** Run these scripts to create the graphs and tables:
+   ```bash
+   python code/heatmap_plot_Hampshire.py
+   python code/plot_closures_graph.py
+   python code/reassignment.py
+   python code/preference_models.py
+   ```
 
-```bash
-pip install pandas numpy geopy matplotlib scipy gurobipy folium plotly geopandas openpyxl adjustText
-```
+## 2. Viewing the Plots and Results
 
-3. Run the model scripts from the repository root:
+Once the code finishes running, all outputs are automatically saved in the `results/` folder. Here are the key files to review:
 
-```bash
-python code/main_assignment.py
-```
+### A. Closure Heatmaps
+**Location:** `results/heat_maps/`  
+These maps show the geographic impact of closures. By viewing them in sequence (from 0 to 19 closures), you can see exactly how travel distances and facility congestion change across the county under different budget scenarios.
 
-4. Create the figures and summary tables:
+### B. Accessibility vs. Closures
+**Location:** `results/accessibility_vs_closures.png`  
+This plot illustrates the decline in overall public accessibility as more HWRCs are closed. It splits the data between the dense urban areas (Group B) and the more dispersed rural areas (Group A) to highlight the differing regional impacts as the network shrinks.
 
-```bash
-python code/heatmap_plot_Hampshire.py
-python code/plot_closures_graph.py
-python code/reassignment.py
-python code/preference_models.py
-```
+### C. Travel-Distance Percentiles
+**Location:** `results/distance_percentiles_vs_closures.png`  
+This graph tracks the 10th, 50th (median), and 90th percentile travel distances across the entire closure sequence. It allows you to easily see the impact on maximum travel times for residents living on the edges of the county, rather than just looking at the average. 
 
-5. Open the results in the `results/` folder.
-
----
-
-## What To Look At
-
-### 1. Heatmaps of closures
-
-The heatmaps in `results/heat_maps/` show how travel distance changes as the number of closures increases. Read them as a sequence from 0 closures up to 19 closures, with each step showing a new budget scenario. As closures increase, the colors shift toward longer travel distances because more residents are reassigned to fewer open facilities.
-
-If you want a moving image or video, the easiest route is to convert the heatmap sequence into PNG files and combine them into a GIF or MP4 with a tool like `ffmpeg`. The repository currently saves one static map per scenario.
-
-### 2. Accessibility vs closures
-
-`results/accessibility_vs_closures.png` shows how overall accessibility changes as closures increase. It also separates the result into Group A and Group B so the impact on different areas is easier to compare.
-
-### 3. Travel-distance percentiles vs closures
-
-`results/distance_percentiles_vs_closures.png` shows the 10th, 50th, and 90th percentile travel distances. This gives a simple picture of how the full travel pattern changes, not just the average.
-
-### 4. Reassignment tables
-
-`results/reassignment_outputs/` contains Excel summaries that show which users moved from one facility to another when comparing budget 26 against lower budgets.
-
-### 5. Max-access outputs
-
-`results/max_access/` contains the outputs for the max-access scenario, including the HWRC utilisation tables and the associated Group A/B summaries.
-
-### 6. Preference model plot
-
-`results/urban_vs_rural_willingness.png` compares the fitted travel-willingness curves for urban and rural areas.
-
-## Where Results Are Saved
-
-Most generated outputs now go into `results/`:
-
-- `results/heat_maps/` - heatmap PDFs for each budget scenario
-- `results/reassignment_outputs/` - reassignment tables
-- `results/max_access/` - max-access tables and summaries
-- `results/accessibility_results.csv` - closure comparison summary table
-- `results/accessibility_vs_closures.png` - accessibility plot
-- `results/distance_percentiles_vs_closures.png` - travel-distance percentile plot
-- `results/urban_vs_rural_willingness.png` - fitted willingness model plot
+### D. Reassignment and Preference Data
+* **Reassignment Tables (`results/reassignment_outputs/`):** Excel spreadsheets showing exactly how residents are redirected when specific facilities close.
+* **Preference Model (`results/urban_vs_rural_willingness.png`):** A plot comparing the statistical travel-willingness curves for urban versus rural areas.
+* **Max-Access Outputs (`results/max_access/`):** Additional tables detailing capacity limits and network utilization under a scenario that maximizes access.
