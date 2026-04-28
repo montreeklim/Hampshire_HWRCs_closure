@@ -54,6 +54,20 @@ This graph tracks the 10th, 50th (median), and 90th percentile travel distances 
 
 ### D. Reassignment
 
-* **Reassignment Tables (`results/reassignment_outputs/`):** Excel spreadsheets showing exactly how residents are redirected to alternative locations when specific facilities close.
+* **Reassignment Tables (`results/reassignment_outputs/`):** Excel spreadsheets showing exactly how residents are redirected to alternative locations when specific facilities close. 
+
+To visualize these traffic shifts, the maps below illustrate the reassignment patterns when 1, 5, and 12 facilities are closed:
+
+**1 Facility Closed:**
+<br>
+<img src="results/reassignment_outputs/map_reassignment_close_1.png" width="800" alt="Reassignment Map: 1 Closure">
+
+**5 Facilities Closed:**
+<br>
+<img src="results/reassignment_outputs/map_reassignment_close_5.png" width="800" alt="Reassignment Map: 5 Closures">
+
+**12 Facilities Closed:**
+<br>
+<img src="results/reassignment_outputs/map_reassignment_close_12.png" width="800" alt="Reassignment Map: 12 Closures">
 
 * **Max-Access Outputs (`results/max_access/`):** Additional tables detailing capacity limits and network utilization under a scenario that maximizes access.
