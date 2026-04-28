@@ -35,7 +35,7 @@ Once the code finishes running, all outputs are automatically saved in the `resu
 
 ### A. Closure Heatmaps
 **Location:** `results/heat_maps/`  
-These maps show the geographic impact of closures. By viewing them in sequence (from 0 to 19 closures), you can see exactly how travel distances and facility congestion change across the county under different budget scenarios.
+These maps show the geographic impact of closures. By viewing them in sequence (from 0 to 17 closures), you can see exactly how travel distances and facility congestion change across the county under different budget scenarios.
 <img src="results/heat_maps/closures_slideshow.gif" width="800" alt="Hampshire HWRC Closures Slideshow">
 
 ### B. Accessibility vs. Closures
