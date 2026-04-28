@@ -52,14 +52,9 @@ This graph tracks the 10th, 50th (median), and 90th percentile travel distances 
 
 <img src="results/distance_percentiles_vs_closures.png" width="800" alt="Travel-Distance Percentiles">
 
-### D. Reassignment and Preference Data
+### D. Reassignment
 
-For those interested in the localized impacts or the underlying assumptions of the model, the following supplementary files are available:
 
 * **Reassignment Tables (`results/reassignment_outputs/`):** Excel spreadsheets showing exactly how residents are redirected to alternative locations when specific facilities close.
-
-* **Preference Model (`results/urban_vs_rural_willingness.png`):** A plot comparing the statistical travel-willingness curves for urban versus rural areas. This illustrates the behavioral assumptions driving the model's assignments.  
-  <br>
-  <img src="results/urban_vs_rural_willingness.png" width="800" alt="Preference Model: Urban vs Rural Willingness">
 
 * **Max-Access Outputs (`results/max_access/`):** Additional tables detailing capacity limits and network utilization under a scenario that maximizes access.
