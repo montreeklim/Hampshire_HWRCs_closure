@@ -867,6 +867,12 @@ def plotMap(
     # Optional boundary file for Hampshire/Southampton/Portsmouth
     output_file_name: str = "./own_results/heat_maps/map.html",
     bins: List[float] = [0, 0.2, 0.4, 0.6, 0.8, 1],
+    fill_color: str = "BuPu",
+    legend_name: str = "Distance (miles)",
+    map_center: List[float] = [51.0, -1.3],
+    zoom_start: int = 8,
+    tiles: str = "CartoDB Positron",
+    tile_attr: str = None,
     open_facility_locations: List[Tuple[float, float]] = [],
     rural_zipcodes: List[str] = None,
     urban_zipcodes: List[str] = None,
@@ -885,7 +891,7 @@ def plotMap(
         zip_codes_geojson = json.load(f)
 
     # UK-centred map initialization (Hampshire region) instead of Germany
-    map_obj = folium.Map(location=[51.0, -1.3], zoom_start=8)
+    map_obj = folium.Map(location=map_center, zoom_start=zoom_start, tiles=tiles, attr=tile_attr)
 
     # Optional administrative boundary overlay
     if boundary_path:
@@ -924,10 +930,10 @@ def plotMap(
                 data=df,
                 columns=['zipcode', value_column],
                 key_on=geojson_key,
-                fill_color="BuPu",
+                fill_color=fill_color,
                 fill_opacity=0.3,
                 line_opacity=0.1,
-                legend_name="Distance (miles)",
+                legend_name=legend_name,
                 bins=bins
             ).add_to(map_obj)
 

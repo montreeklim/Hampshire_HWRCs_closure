@@ -2,30 +2,27 @@
 Merge sector-level GeoJSONs into a single FeatureCollection (all_sectors.geojson).
 """
 import json
-import pandas as pd
-import os
+from pathlib import Path
 
-# Load sector list from Excel
-# Read the sector dataset and extract the list of postcode sectors to include
-sector_df = pd.read_excel("./data/instances/Sector dataset.xlsx")
-sectors_to_use = set(sector_df["Postcode Sectors"].dropna().astype(str))
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Set root directory for individual GeoJSON files
-root_dir = os.path.join(".", "data", "sectors")
+root_dir = PROJECT_ROOT / "data" / "sectors"
+
+available_geojson = sorted(root_dir.rglob("*.geojson"))
+
+if not available_geojson:
+    raise FileNotFoundError(f"No GeoJSON files found under {root_dir}")
 
 # Container for all sector features
 all_features = []
 
-# Iterate over sectors and load matching GeoJSON
-for sector in sectors_to_use:
-    prefix = sector.split()[0]  # e.g., "SO16" is folder name
-    geojson_path = os.path.join(root_dir, prefix, f"{sector}.geojson")
-    if os.path.exists(geojson_path):
-        with open(geojson_path, "r", encoding="utf-8") as f:
-            gj = json.load(f)
-            all_features.extend(gj["features"])
-    else:
-        print(f" File not found: {geojson_path}")
+# Iterate over all available sector GeoJSON files
+for geojson_path in available_geojson:
+    with open(geojson_path, "r", encoding="utf-8") as f:
+        gj = json.load(f)
+        all_features.extend(gj["features"])
 
 # Merge into a single FeatureCollection
 merged_geojson = {
@@ -34,8 +31,10 @@ merged_geojson = {
 }
 
 # Save merged GeoJSON
-output_path = os.path.join(os.getcwd(), "data", "map_data", "all_sectors.geojson")
+output_path = PROJECT_ROOT / "data" / "map_data" / "all_sectors.geojson"
+output_path.parent.mkdir(parents=True, exist_ok=True)
 with open(output_path, "w", encoding="utf-8") as f:
     json.dump(merged_geojson, f)
 
+print(f"Loaded {len(available_geojson)} sector files.")
 print(f" Merged GeoJSON saved to {output_path}")

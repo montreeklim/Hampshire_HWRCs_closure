@@ -15,11 +15,26 @@ import _pickle as cPickle
 # functions for computing travel probabilities
 
 def f_urban(d):
-    return 1.005 * exp(-0.350 * d ** 0.823)
+    return 1.02 * exp(-0.113 * d ** 1.01)
 
 
 def f_rural(d):
-    return 1.003 * exp(-0.296 * d ** 0.695)
+    return 1.02 * exp(-0.0762 * d ** 1.19)
+
+def create_travel_dict_one(users_and_facs_df, users, facs):
+    """
+    create the travel dictionary that specifies the probabilities for each travel combination
+    :param users_and_facs_df: dataframe of the user and facility related input data
+    :param users: list of the users used in the instance
+    :param facs: list of the facilities used in the instance
+    :return: travel dictionary that specifies the probabilities for each travel combination
+    """
+    travel_dict = {i: {} for i in users}
+    for i in users:
+        for j in facs:
+            travel_dict[i][j] = 1
+
+    return travel_dict
 
 
 def create_travel_dict(users_and_facs_df, users, facs):
@@ -44,8 +59,6 @@ def create_travel_dict(users_and_facs_df, users, facs):
                 travel_dict[i][j] = f_urban(dist)
             else:
                 travel_dict[i][j] = f_rural(dist)
-    with open('travel_dict.json', 'w') as outfile:
-        json.dump(travel_dict, outfile)
 
     return travel_dict
 
@@ -82,10 +95,6 @@ def create_distance_dict(users_and_facs_df, users, facs):
             lon_2 = users_and_facs_df.at[j, 'rc_centroid_lon']
             dist_mi = distance.distance((lat_1, lon_1), (lat_2, lon_2)).miles
             distance_dict[i][j] = dist_mi
-
-
-    with open('distance_dict.json', 'w') as outfile:
-        json.dump(distance_dict, outfile)
 
     return distance_dict
 

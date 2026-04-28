@@ -958,7 +958,7 @@ def Assignment_excel(users_and_facs_df, travel_dict, users, facs, distance_dict,
     :param facs: list of facility IDs (subset of zipcodes with capacity > 0)
     :param distance_dict: nested dict of distances; not used directly (we compute geodesic on-the-fly),
         but kept as input for compatibility / potential swap-in
-    :param output_filename: name of the Excel file to write under ./own_results/
+    :param output_filename: name of the Excel file to write under ./results/assignments/
     :param budget_factor: ratio of facilities allowed to open in the model (passed to solver)
     :param strict_assign_to_one: if True, each user must be assigned to exactly one facility in main model
     :param cap_factor: global multiplicative factor applied to all capacities
@@ -1049,7 +1049,8 @@ def Assignment_excel(users_and_facs_df, travel_dict, users, facs, distance_dict,
     utilization_df = pd.DataFrame(utilization_records)
 
     # Step 5: Save Excel file
-    output_dir = os.path.join(os.getcwd(), "own_results", "assignments")
+    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    output_dir = os.path.join(project_root, "results", "assignments")
     os.makedirs(output_dir, exist_ok=True)
     full_output_path = os.path.join(output_dir, output_filename)
 

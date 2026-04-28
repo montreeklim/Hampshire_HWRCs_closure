@@ -6,10 +6,27 @@ import pyomo.environ as pyo
 from pyomo.opt import SolverStatus, TerminationCondition
 from time import time
 from copy import deepcopy
+import pandas as pd
 
+eps = 0.01
+
+
+def travel_prob(travel_dict, i, j, default=0.0):
+    """Return travel probability for (i, j), defaulting to 0 for missing sparse entries."""
+    return travel_dict.get(i, {}).get(j, default)
+
+
+def lb_util(m, j):
+    return m.util_var[j] >= m.util[j] - eps
+
+def ub_util(m, j):
+    return m.util_var[j] <= m.util[j] + eps
+
+def utilization_cstr2(m, j):
+    return sum(m.exp_travelers[(i, j)] * m.x[(i, j)] for (i, j2) in m.travel_pairs if j2 == j) == m.cap[j]*m.util_var[j]
 
 def exp_travelers_init(m, i, j):
-    return m.users_and_facs_df.at[i, 'population'] * m.travel_dict[i][j]
+    return m.users_and_facs_df.at[i, 'population'] * travel_prob(m.travel_dict, i, j)
 
 
 def cap_init(m, j):
@@ -86,7 +103,7 @@ def build_model(users_and_facs_df, travel_dict, users, facs, budget_factor=1.0, 
     m.cutoff = pyo.Param(initialize=cutoff)
     m.travel_dict = travel_dict
     m.travel_pairs = pyo.Set(initialize=[(i, j) for i in m.users for j in m.facs
-                                         if m.travel_dict[i][j] > m.cutoff.value])
+                                         if travel_prob(m.travel_dict, i, j) > m.cutoff.value])
     # the area-facility combinations whose travel willingness is higher than cutoff
     m.assignable_users = pyo.Set(initialize=list(set(i for (i, _) in m.travel_pairs)))
     # the users that have a facility to which the travel willingness is higher than cutoff
@@ -107,6 +124,68 @@ def build_model(users_and_facs_df, travel_dict, users, facs, budget_factor=1.0, 
 
     # constraints and objective
     m.utilization_cstr = pyo.Constraint(m.assignable_facs, rule=utilization_cstr)
+    m.budget_cstr = pyo.Constraint(rule=budget_cstr)
+    m.assign_to_one_cstr = pyo.Constraint(m.assignable_users, rule=assign_to_one_cstr)
+    m.assign_to_open_cstr = pyo.Constraint(m.travel_pairs, rule=assign_to_open_cstr)
+    m.obj = pyo.Objective(rule=obj_expression, sense=m.obj_sense)
+    print('Setup complete')
+    return m
+
+def build_model_2(users_and_facs_df, util, capacity, travel_dict, users, facs, budget_factor=1.0, strict_assign_to_one=False,
+                cap_factor=1.5, cutoff=0.2, max_access=False):
+    """
+    build the main optimization model
+    :param users_and_facs_df: dataframe of the user and facility related input data
+    :param travel_dict: dictionary of the travel probabilities from each user to each facility
+    :param users: list of the users used in the instance
+    :param facs: list of the facilities used in the instance
+    :param budget_factor: ratio of facilities that are allowed to be opened
+    :param strict_assign_to_one: boolean indicating whether each user has to be assigned
+        to exactly 1 facility in the main model
+    :param cap_factor: factor by which all capacities are scaled
+    :param cutoff: travel combinations with a probability smaller than this value will be removed
+    :param max_access: boolean indicating whether the objective should changed to maximizing access
+    :return: model: the built model
+    """
+    print('Build model...')
+    util_dict = dict(zip(facs, util))
+    cap_dict = dict(zip(facs, capacity))
+    m = pyo.ConcreteModel()
+
+    # declare sets, variables and parameters
+    m.users_and_facs_df = users_and_facs_df
+    # m.util = util
+    # m.capacity = capacity
+    m.users = pyo.Set(initialize=users)
+    m.facs = pyo.Set(initialize=facs)
+    m.cutoff = pyo.Param(initialize=cutoff)
+    m.travel_dict = travel_dict
+    m.travel_pairs = pyo.Set(initialize=[(i, j) for i in m.users for j in m.facs
+                                         if travel_prob(m.travel_dict, i, j) > m.cutoff.value])
+    # the area-facility combinations whose travel willingness is higher than cutoff
+    m.assignable_users = pyo.Set(initialize=list(set(i for (i, _) in m.travel_pairs)))
+    # the users that have a facility to which the travel willingness is higher than cutoff
+    m.assignable_facs = pyo.Set(initialize=list(set(j for (_, j) in m.travel_pairs)))
+    # the facilities that have a user from which the travel willingness is higher than cutoff
+
+    m.cap_factor = pyo.Param(initialize=cap_factor)
+    m.util = pyo.Param(m.facs, initialize=util_dict)
+    m.cap = pyo.Param(m.facs, initialize=cap_dict)
+    m.exp_travelers = pyo.Param(m.travel_pairs, initialize=exp_travelers_init)
+    m.budget_factor = pyo.Param(initialize=budget_factor)
+    m.budget = pyo.Param(initialize=round(m.budget_factor * len(list(m.facs))))
+    m.strict_assign_to_one = pyo.Param(initialize=strict_assign_to_one)
+    m.max_access = pyo.Param(initialize=max_access)
+    m.obj_sense = pyo.Param(initialize=obj_sense)
+    m.y = pyo.Var(m.facs, bounds=(0, 1))
+    m.x = pyo.Var(m.travel_pairs, within=pyo.Binary)
+    m.util_var = pyo.Var(m.facs, bounds=(0, 1))
+    m.z = pyo.Var()
+
+    # constraints and objective
+    m.utilization_cstr2 = pyo.Constraint(m.assignable_facs, rule=utilization_cstr2)
+    m.lb_util = pyo.Constraint(m.assignable_facs, rule=lb_util)
+    m.ub_util = pyo.Constraint(m.assignable_facs, rule=ub_util)
     m.budget_cstr = pyo.Constraint(rule=budget_cstr)
     m.assign_to_one_cstr = pyo.Constraint(m.assignable_users, rule=assign_to_one_cstr)
     m.assign_to_open_cstr = pyo.Constraint(m.travel_pairs, rule=assign_to_open_cstr)
@@ -218,7 +297,7 @@ def build_postprocessing_model(model, results_mainstep):
     m.assignable_facs = pyo.Set(initialize=results_mainstep['solution_details']["open_facs"])
     m.cutoff = pyo.Param(initialize=0.0)
     m.travel_pairs = pyo.Set(initialize=[(i, j) for i in m.assignable_users for j in m.assignable_facs
-                                         if m.travel_dict[i][j] > m.cutoff.value] +
+                                         if travel_prob(m.travel_dict, i, j) > m.cutoff.value] +
                                         [(i, j) for (i, j) in m.assignment.items() if j is not None])
 
     m.cap_factor = pyo.Param(initialize=model.cap_factor)
@@ -294,6 +373,49 @@ def optimize_postprocessing_model(m, results_mainstep, threads=1, tolerance=0.0,
                 results["solution_details"]["assignment"][i] = j
     return True, results
 
+# def solve_model_naively(users_and_facs_df, travel_dict, users, facs, budget_factor=1.0, strict_assign_to_one=False,
+#                         cap_factor=1.5, cutoff=0.2, max_access=False, main_threads=1, main_tolerance=5e-3,
+#                         main_time_limit=20000, main_print_sol=False, main_log_file=None, main_preqlinearize=-1,
+#                         post_threads=1, post_tolerance=0.0, post_print_sol=False, post_log_file=None,
+#                         post_preqlinearize=-1):
+#     """
+#     ... (docstring remains the same) ...
+#     """
+#     model = build_model(users_and_facs_df, travel_dict, users, facs, budget_factor, strict_assign_to_one,
+#                         cap_factor, cutoff, max_access)
+
+#     # --- START: CODE TO SAVE EXP_TRAVELERS ---
+#     print("Saving the exp_travelers matrix to CSV...")
+    
+#     # 1. Extract the data into a list of lists [user, facility, value]
+#     data_to_save = [[i, j, value] 
+#                     for (i, j), value in model.exp_travelers.items()]
+    
+#     # 2. Create a pandas DataFrame
+#     df = pd.DataFrame(data_to_save, columns=['user', 'facility', 'exp_travelers'])
+    
+#     # 3. Save the DataFrame to a CSV file
+#     df.to_csv('exp_travelers.csv', index=False)
+    
+#     print("Successfully saved to exp_travelers.csv")
+#     # --- END: CODE TO SAVE EXP_TRAVELERS ---
+
+#     is_feasible, results = optimize_model(model, main_threads, main_tolerance, main_time_limit, main_print_sol,
+#                                           main_log_file, main_preqlinearize)
+#     if not is_feasible:
+#         print('The model is infeasible')
+#         return is_feasible, {}
+#     if None in results['solution_details']['assignment'].values():
+#         print()
+#         print('Postprocessing...')
+#         post_model = build_postprocessing_model(model, results)
+#         is_feasible, results = optimize_postprocessing_model(post_model, results, post_threads, post_tolerance,
+#                                                              post_print_sol, post_log_file, post_preqlinearize)
+#         if not is_feasible:
+#             print('The post processing model is infeasible')
+#             return is_feasible, {}
+#     return is_feasible, results
+
 
 def solve_model_naively(users_and_facs_df, travel_dict, users, facs, budget_factor=1.0, strict_assign_to_one=False,
                         cap_factor=1.5, cutoff=0.2, max_access=False, main_threads=1, main_tolerance=5e-3,
@@ -337,7 +459,55 @@ def solve_model_naively(users_and_facs_df, travel_dict, users, facs, budget_fact
         print('Postprocessing...')
         post_model = build_postprocessing_model(model, results)
         is_feasible, results = optimize_postprocessing_model(post_model, results, post_threads, post_tolerance,
-                                                             post_print_sol, post_log_file, post_preqlinearize)
+                                                              post_print_sol, post_log_file, post_preqlinearize)
+        if not is_feasible:
+            print('The post processing model is infeasible')
+            return is_feasible, {}
+    return is_feasible, results
+
+def solve_model_naively2(users_and_facs_df, util, capacity, travel_dict, users, facs, budget_factor=1.0, strict_assign_to_one=False,
+                        cap_factor=1.5, cutoff=0.2, max_access=False, main_threads=1, main_tolerance=5e-3,
+                        main_time_limit=20000, main_print_sol=False, main_log_file=None, main_preqlinearize=-1,
+                        post_threads=1, post_tolerance=0.0, post_print_sol=False, post_log_file=None,
+                        post_preqlinearize=-1):
+    """
+    solve the optimization model naively
+    :param users_and_facs_df: dataframe of the user and facility related input data
+    :param travel_dict: dictionary of the travel probabilities from each user to each facility
+    :param users: list of the users used in the instance
+    :param facs: list of the facilities used in the instance
+    :param budget_factor: ratio of facilities that are allowed to be opened
+    :param strict_assign_to_one: boolean indicating whether each user has to be assigned
+        to exactly 1 facility in the main model
+    :param cap_factor: factor by which all capacities are scaled
+    :param cutoff: travel combinations with a probability smaller than this value will be removed
+    :param max_access: boolean indicating whether the objective should changed to maximizing access
+    :param main_threads: number of threads used in the main optimization step
+    :param main_tolerance: tolerance on the optimality of the solution used in the main optimization step
+    :param main_time_limit: time limit in seconds for the optimization used in the main optimization step
+    :param main_print_sol: boolean indicating whether the solution should be printed used in the main optimization step
+    :param main_log_file: name of the log file for the main optimization step; if "None", no log file will be produced
+    :param main_preqlinearize: setting for Gurobi's PreQLinearize parameter in the main optimization step
+    :param post_threads: number of threads used in the post processing step
+    :param post_tolerance: tolerance on the optimality of the solution used in the post processing step
+    :param post_print_sol: boolean indicating whether the solution should be printed used in the post processing step
+    :param post_log_file: name of the log file for the post processing step; if "None", no log file will be produced
+    :param post_preqlinearize: setting for Gurobi's PreQLinearize parameter used in the post processing step
+    :return: dictionary containing the results
+    """
+    model = build_model_2(users_and_facs_df, util, capacity, travel_dict, users, facs, budget_factor, strict_assign_to_one,
+                        cap_factor, cutoff, max_access)
+    is_feasible, results = optimize_model(model, main_threads, main_tolerance, main_time_limit, main_print_sol,
+                                          main_log_file, main_preqlinearize)
+    if not is_feasible:
+        print('The model is infeasible')
+        return is_feasible, {}
+    if None in results['solution_details']['assignment'].values():
+        print()
+        print('Postprocessing...')
+        post_model = build_postprocessing_model(model, results)
+        is_feasible, results = optimize_postprocessing_model(post_model, results, post_threads, post_tolerance,
+                                                              post_print_sol, post_log_file, post_preqlinearize)
         if not is_feasible:
             print('The post processing model is infeasible')
             return is_feasible, {}

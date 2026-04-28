@@ -1,6 +1,7 @@
 import numpy as np
 from scipy.optimize import curve_fit
 import matplotlib.pyplot as plt
+from pathlib import Path
 
 def willingness_model(d, a, b, c):
     """
@@ -70,6 +71,9 @@ plt.legend(loc='upper right', fontsize=11)
 plt.ylim(0, 1.1)
 plt.xlim(-2, 102)
 
-# Save the final figure
-plt.savefig('urban_vs_rural_willingness.png')
+# Save the final figure in the project results folder
+project_root = Path(__file__).resolve().parents[1]
+results_dir = project_root / "results"
+results_dir.mkdir(parents=True, exist_ok=True)
+plt.savefig(results_dir / 'urban_vs_rural_willingness.png')
 plt.show()

@@ -1,0 +1,6 @@
+.vscode/
+own_results/
+papers/
+reports/
+__pycache__/
+*.pyc
