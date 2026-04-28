@@ -174,7 +174,7 @@ def run_scenario(closure: int,
     df["Site_norm"] = df["Site"].str.strip().str.lower().str.replace("portmouth", "portsmouth")
     df["order"] = df["Site_norm"].map(order_map)
     df = df.sort_values("order", na_position="last").drop(columns=["Site_norm", "order"])
-    out_fac = results_dir / f"hwrc_max_access_closed_{closure}.csv"
+    out_fac = results_dir / "max_access" / f"hwrc_max_access_closed_{closure}.csv"
     df.to_csv(out_fac, index=False)
     print(f"\nSaved facility table: {out_fac}")
 
@@ -260,8 +260,8 @@ def run_scenario(closure: int,
         # Append the "All" row at the end
         quantiles = pd.concat([quantiles, overall_df], ignore_index=True)
 
-        out_ab = results_dir / f"groupAB_max_access_{closure}_test.csv"
-        out_q  = results_dir / f"groupAB_quantiles_max_access_{closure}_test.csv"
+        out_ab = results_dir / "max_access" / f"groupAB_max_access_{closure}_test.csv"
+        out_q  = results_dir / "max_access" / f"groupAB_quantiles_max_access_{closure}_test.csv"
         summary.to_csv(out_ab, index=False)
         quantiles.to_csv(out_q, index=False)
         print(f"Saved A/B tables: {out_ab}, {out_q}")
@@ -278,7 +278,7 @@ if __name__ == "__main__":
     # Get the project root folder (.../Hampshire_HWRC_closure)
     project_root = script_dir.parent
     results_dir = project_root / "results"
-    results_dir.mkdir(parents=True, exist_ok=True)
+    (results_dir / "max_access").mkdir(parents=True, exist_ok=True)
     
     # Force Python to run from the project root (Mimics VS Code behavior)
     os.chdir(project_root)

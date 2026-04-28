@@ -52,7 +52,11 @@ If you want a moving image or video, the easiest route is to convert the heatmap
 
 `results/reassignment_outputs/` contains Excel summaries that show which users moved from one facility to another when comparing budget 26 against lower budgets.
 
-### 5. Preference model plot
+### 5. Max-access outputs
+
+`results/max_access/` contains the outputs for the max-access scenario, including the HWRC utilisation tables and the associated Group A/B summaries.
+
+### 6. Preference model plot
 
 `results/urban_vs_rural_willingness.png` compares the fitted travel-willingness curves for urban and rural areas.
 
@@ -62,6 +66,7 @@ Most generated outputs now go into `results/`:
 
 - `results/heat_maps/` - heatmap PDFs for each budget scenario
 - `results/reassignment_outputs/` - reassignment tables
+- `results/max_access/` - max-access tables and summaries
 - `results/accessibility_results.csv` - closure comparison summary table
 - `results/accessibility_vs_closures.png` - accessibility plot
 - `results/distance_percentiles_vs_closures.png` - travel-distance percentile plot
